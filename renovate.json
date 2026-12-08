@@ -7,6 +7,23 @@
     "helpers:pinGitHubActionDigests",
     "docker:pinDigests"
   ],
+  "customManagers": [
+    {
+      "description": "flake8 pins in ci.yml and ci:install-tools, and yamllint at repo-checks.yml's version; no built-in manager reads them",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Taskfile\\.yml$/", "/^\\.github/workflows/ci\\.yml$/"],
+      "matchStrings": ["(?<depName>yamllint|flake8)==(?<currentValue>[^\\s]+)"],
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "description": "markdownlint-cli2 npx pin, which no built-in manager reads",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Taskfile\\.yml$/"],
+      "matchStrings": ["markdownlint-cli2@(?<currentValue>[^\\s]+)"],
+      "depNameTemplate": "markdownlint-cli2",
+      "datasourceTemplate": "npm"
+    }
+  ],
   "timezone": "Europe/Riga",
   "schedule": ["every weekend"],
   "minimumReleaseAge": "7 days",

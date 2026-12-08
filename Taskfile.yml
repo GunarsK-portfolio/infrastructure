@@ -372,10 +372,7 @@ tasks:
   ci:lint-yaml:
     desc: Lint YAML files
     cmds:
-      - cmd: python -m yamllint .
-        platforms: [windows]
-      - cmd: yamllint .
-        platforms: [linux, darwin]
+      - python -m yamllint .
 
   ci:lint-shell:
     desc: Lint shell scripts
@@ -385,15 +382,12 @@ tasks:
   ci:lint-python:
     desc: Lint Python scripts
     cmds:
-      - cmd: python -m flake8 scripts/ --max-line-length=120
-        platforms: [windows]
-      - cmd: flake8 scripts/ --max-line-length=120
-        platforms: [linux, darwin]
+      - python -m flake8 scripts/ --max-line-length=120
 
   ci:lint-markdown:
     desc: Lint Markdown files
     cmds:
-      - markdownlint-cli2
+      - npx --yes markdownlint-cli2@0.24.2
 
   ci:terraform-fmt:
     desc: Check Terraform formatting
@@ -416,10 +410,9 @@ tasks:
       - tflint --recursive --format compact
 
   ci:install-tools:
-    desc: Install CI/CD tools (requires pip and npm)
+    desc: Install CI/CD tools at CI's versions (requires pip)
     cmds:
-      - python -m pip install yamllint flake8
-      - npm install -g markdownlint-cli2
+      - python -m pip install yamllint==1.38.0 flake8==7.5.0
       - cmd: echo Note - shellcheck and terraform/tflint must be installed separately
         platforms: [windows]
       - cmd: echo "Note - shellcheck, terraform, and tflint must be installed separately (apt, brew, etc.)"
