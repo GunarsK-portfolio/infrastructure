@@ -18,8 +18,8 @@ and 2 Vue.js frontends. Infrastructure differs between local development
 | files-api | 8085 | File upload/download | portfolio_admin |
 | messaging-api | 8086 | Contact form API | portfolio_messaging |
 | messaging-service | 8087 | Email worker (RabbitMQ) | portfolio_messaging |
-| public-web | 80 | Public Vue.js frontend | - |
-| admin-web | 80 | Admin Vue.js frontend | - |
+| public-web | 8080 | Public Vue.js frontend | - |
+| admin-web | 8080 | Admin Vue.js frontend | - |
 
 ---
 
@@ -57,8 +57,7 @@ flowchart LR
         PG[(PostgreSQL)]
         REDIS[(Redis)]
         RMQ[(RabbitMQ)]
-        MINIO[(MinIO)]
-        LS[(LocalStack SES)]
+        LS[(LocalStack SES + S3)]
     end
 
     PUB --> T
@@ -85,7 +84,7 @@ flowchart LR
     AUTH --> REDIS
     AA --> PG
     FA --> PG
-    FA --> MINIO
+    FA --> LS
 ```
 
 ### Data Flows
@@ -95,10 +94,10 @@ flowchart LR
 | Portfolio data | public-web → public-api → PostgreSQL |
 | Contact form | public-web → messaging-api → PostgreSQL + RabbitMQ |
 | Email notifications | messaging-service → RabbitMQ → SES |
-| Public images | public-web → files-api → PostgreSQL + MinIO |
+| Public images | public-web → files-api → PostgreSQL + S3 |
 | Login/sessions | admin-web → auth-service → PostgreSQL + Redis |
 | Admin CRUD | admin-web → admin-api → PostgreSQL |
-| File uploads | admin-web → files-api → PostgreSQL + MinIO |
+| File uploads | admin-web → files-api → PostgreSQL + S3 |
 | Admin messaging | admin-web → messaging-api → PostgreSQL |
 
 ### Traefik Routing
@@ -116,7 +115,7 @@ flowchart LR
 
 ### Service → Data Store Connections
 
-| Service | PostgreSQL Role | Redis | RabbitMQ | MinIO | SES |
+| Service | PostgreSQL Role | Redis | RabbitMQ | S3 | SES |
 | --------- | ----------------- | ------- | ---------- | ------- | ----- |
 | public-api | portfolio_public (SELECT only) | - | - | - | - |
 | messaging-api | portfolio_messaging | - | ✓ (publish) | - | - |
@@ -160,7 +159,7 @@ flowchart LR
 | DLQ depth | >0 | Manual review required |
 
 Docker Network: `infrastructure_network`
-Volumes: `postgres_data`, `redis_data`, `rabbitmq_data`, `localstack_data`, `minio_data`
+Volumes: `postgres_data`, `redis_data`, `rabbitmq_data`, `localstack_data`
 
 ### Local Service URLs
 
@@ -171,7 +170,6 @@ Volumes: `postgres_data`, `redis_data`, `rabbitmq_data`, `localstack_data`, `min
 | Swagger Docs | <http://localhost:82> |
 | Traefik Dashboard | <http://localhost:9002> |
 | RabbitMQ Management | <http://localhost:15672> |
-| MinIO Console | <http://localhost:9001> |
 
 ---
 
@@ -486,31 +484,9 @@ Generate secure credentials with `task secrets:generate`.
 
 ```bash
 cd infrastructure
-docker-compose up -d
+docker compose up -d
 # Wait for Flyway migrations
 # Access: https://localhost (public), https://localhost:8443 (admin)
-```
-
-### Production (GitHub Actions)
-
-```text
-Tag Push (v*)
-     │
-     ▼
-┌─────────────────┐
-│  Build & Test   │ ← Lint, unit tests, security scans
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│   Push to ECR   │ ← Docker images
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│ App Runner Auto │ ← Automatic deployment on image push
-│    Deploy       │
-└─────────────────┘
 ```
 
 ---
@@ -527,9 +503,7 @@ Tag Push (v*)
 | 6379 | Redis (localhost only) |
 | 5672 | RabbitMQ AMQP (localhost only) |
 | 15672 | RabbitMQ Management (localhost only) |
-| 4566 | LocalStack SES (localhost only) |
-| 9000 | MinIO API |
-| 9001 | MinIO Console |
+| 4566 | LocalStack SES + S3 (localhost only) |
 | 9002 | Traefik Dashboard |
 
 ### Production (Internal)

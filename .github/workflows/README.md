@@ -4,7 +4,7 @@
 
 ### CI Pipeline (`ci.yml`)
 
-Comprehensive continuous integration pipeline that runs on:
+Runs on:
 
 - Pull requests to `main` or `develop`
 - Pushes to `main` or `develop`
@@ -12,51 +12,12 @@ Comprehensive continuous integration pipeline that runs on:
 
 **Jobs:**
 
-1. **YAML Lint** - Validate YAML syntax and formatting
-2. **Docker Compose Validation** - Ensure docker-compose.yml is valid
-3. **ShellCheck** - Lint shell scripts for common errors
-4. **Python Lint** - Check Python scripts with flake8
-5. **Secret Scanning** - Detect exposed secrets with TruffleHog
-6. **Markdown Lint** - Validate Markdown documentation
+1. **Shell Script Lint** - Lint the shell scripts with ShellCheck
+2. **Python Lint** - Check Python scripts with flake8
+3. **Terraform Lint** - `terraform fmt`, `terraform validate` and TFLint
+4. **Repo checks** - YAML lint, Docker Compose validation, secret scanning
+   (TruffleHog), Markdown lint and workflow lint (actionlint), from the shared
+   workflows in [GunarsK-portfolio/workflows][workflows]
+5. **CI Success** - Fails if any job failed or was cancelled
 
-**Security Features:**
-
-- Secret scanning to prevent credential leaks
-- Validates all configuration files before deployment
-
-## Status Badges
-
-Add these to your README.md:
-
-```markdown
-![CI](https://github.com/GunarsK-portfolio/infrastructure/workflows/CI/badge.svg)
-```
-
-## Local Testing
-
-Using Task:
-
-```bash
-task ci:validate       # Validate docker-compose.yml
-task ci:lint-yaml      # Lint YAML files
-task ci:lint-shell     # Lint shell scripts
-task ci:lint-python    # Lint Python scripts
-task ci:lint-markdown  # Lint Markdown files
-task ci:all            # Run all CI checks
-task dev:install-tools # Install required linting tools
-```
-
-## Configuration Files
-
-- `.yamllint.yml` - YAML linting rules
-- `docker-compose.yml` - Main orchestration file
-- `scripts/` - Shell and Python automation scripts
-
-## Notes for Infrastructure Repository
-
-This repository contains configuration files and orchestration:
-
-- No application code to build or test
-- Focus on configuration validation and linting
-- Ensures infrastructure-as-code quality
-- Prevents misconfigurations before deployment
+[workflows]: https://github.com/GunarsK-portfolio/workflows

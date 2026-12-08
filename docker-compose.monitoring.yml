@@ -2,8 +2,8 @@
 # Includes: OpenTelemetry Collector, Prometheus, Loki, Promtail, Grafana
 #
 # Usage:
-#   Local Dev: docker-compose -f docker-compose.monitoring.yml up -d
-#   With services: docker-compose -f docker-compose.monitoring.yml -f ../auth-service/docker-compose.yml up -d
+#   Local Dev: docker compose -f docker-compose.monitoring.yml up -d
+#   With services: docker compose -f docker-compose.monitoring.yml -f ../auth-service/docker-compose.yml up -d
 #
 # Access:
 #   Grafana: http://localhost:3000

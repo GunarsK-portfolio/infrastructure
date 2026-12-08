@@ -19,25 +19,15 @@ def write_private(path, text):
     os.chmod(path, 0o600)
 
 
-def generate_password(length=32, use_special_chars=False):
+def generate_password(length=32):
     """Generate a cryptographically secure random password."""
-    if use_special_chars:
-        alphabet = string.ascii_letters + string.digits + "!@#$%^&*()-_=+[]{}|;:,.<>?"
-    else:
-        alphabet = string.ascii_letters + string.digits
-
-    password = ''.join(secrets.choice(alphabet) for _ in range(length))
-    return password
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
 
 
 def generate_jwt_secret(length=64):
     """Generate a JWT secret key (base64-like format)."""
     return secrets.token_urlsafe(length)
-
-
-def generate_hex_secret(length=32):
-    """Generate a hexadecimal secret."""
-    return secrets.token_hex(length)
 
 
 def read_env_example(infrastructure_dir):
@@ -79,8 +69,7 @@ def generate_env_file(infrastructure_dir, force=False):
         # Note: Local dev uses alphanumeric charset; AWS Secrets Manager may use additional specials
         'RABBITMQ_PASSWORD': generate_password(32),
 
-        # MinIO credentials
-        'MINIO_ROOT_PASSWORD': generate_password(32),
+        # S3 credentials
         'S3_SECRET_KEY': generate_password(48),
 
         # JWT secret
@@ -99,7 +88,6 @@ def generate_env_file(infrastructure_dir, force=False):
         'portfolio_messaging_dev_pass': secrets_map['DB_PASSWORD_MESSAGING'],
         'redis_dev_pass': secrets_map['REDIS_PASSWORD'],
         'rabbitmq_dev_pass': secrets_map['RABBITMQ_PASSWORD'],
-        'minioadmin_dev_pass': secrets_map['MINIO_ROOT_PASSWORD'],
         'files-api-secret-change-in-production': secrets_map['S3_SECRET_KEY'],
         'your-secret-key-change-in-production': secrets_map['JWT_SECRET'],
     }
@@ -169,7 +157,7 @@ def main():
 
     print("\nNext steps:")
     print("  1. Review the generated .env file")
-    print("  2. Run 'task up' or 'docker-compose up -d' to start services")
+    print("  2. Run 'task services:up' or 'docker compose up -d' to start services")
     print("  3. Keep .secrets.txt in a secure location (password manager, encrypted vault, etc.)")
     print("\n")
 

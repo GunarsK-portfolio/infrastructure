@@ -331,47 +331,23 @@ tasks:
       - task ci:all
 
   # E2E Testing operations
-  e2e:admin:
-    desc: Run admin-web E2E tests (requires services running)
-    dir: ../e2e-tests
-    cmds:
-      - task test:admin
-
-  e2e:admin:headless:
-    desc: Run admin-web E2E tests in headless mode
-    dir: ../e2e-tests
-    cmds:
-      - task test:admin:headless
-
-  e2e:public:
-    desc: Run public-web E2E tests (requires services running)
-    dir: ../e2e-tests
-    cmds:
-      - task test:public
-
-  e2e:public:headless:
-    desc: Run public-web E2E tests in headless mode
-    dir: ../e2e-tests
-    cmds:
-      - task test:public:headless
-
   e2e:setup:
     desc: Setup E2E testing environment
     dir: ../e2e-tests
     cmds:
       - task setup
 
-  e2e:ci:admin:
-    desc: Run admin-web E2E tests for CI (headless, with linting)
+  e2e:test:
+    desc: Run the full E2E suite (requires services running)
     dir: ../e2e-tests
     cmds:
-      - task ci:admin
+      - task test
 
-  e2e:ci:public:
-    desc: Run public-web E2E tests for CI (headless, with linting)
+  e2e:test:headless:
+    desc: Run the full E2E suite in headless mode
     dir: ../e2e-tests
     cmds:
-      - task ci:public
+      - task test:headless
 
   # CI/CD tasks (infrastructure repo only)
   ci:all:
@@ -391,32 +367,27 @@ tasks:
     desc: Validate docker compose configuration syntax
     cmds:
       - docker compose config --quiet --no-interpolate
+      - docker compose -f docker-compose.yml -f docker-compose.ci.yml config --quiet --no-interpolate
 
   ci:lint-yaml:
     desc: Lint YAML files
     cmds:
-      - cmd: python -m yamllint .
-        platforms: [windows]
-      - cmd: yamllint .
-        platforms: [linux, darwin]
+      - python -m yamllint .
 
   ci:lint-shell:
     desc: Lint shell scripts
     cmds:
-      - shellcheck scripts/*.sh
+      - shellcheck scripts/*.sh docker/*/*.sh
 
   ci:lint-python:
     desc: Lint Python scripts
     cmds:
-      - cmd: python -m flake8 scripts/ --max-line-length=120
-        platforms: [windows]
-      - cmd: flake8 scripts/ --max-line-length=120
-        platforms: [linux, darwin]
+      - python -m flake8 scripts/ --max-line-length=120
 
   ci:lint-markdown:
     desc: Lint Markdown files
     cmds:
-      - markdownlint-cli2
+      - npx --yes markdownlint-cli2@0.24.2
 
   ci:terraform-fmt:
     desc: Check Terraform formatting
@@ -439,10 +410,9 @@ tasks:
       - tflint --recursive --format compact
 
   ci:install-tools:
-    desc: Install CI/CD tools (requires pip and npm)
+    desc: Install CI/CD tools at CI's versions (requires pip)
     cmds:
-      - python -m pip install yamllint flake8
-      - npm install -g markdownlint-cli2
+      - python -m pip install yamllint==1.38.0 flake8==7.5.0
       - cmd: echo Note - shellcheck and terraform/tflint must be installed separately
         platforms: [windows]
       - cmd: echo "Note - shellcheck, terraform, and tflint must be installed separately (apt, brew, etc.)"
