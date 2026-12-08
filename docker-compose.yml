@@ -322,10 +322,10 @@ services:
       # Traefik
       - "traefik.enable=true"
       - "traefik.constraint-portfolio=true"
-      # Rate limiting middleware (100 req/min per IP for development)
-      - "traefik.http.middlewares.auth-ratelimit.ratelimit.average=100"
+      # Rate limiting middleware (3000 req/min per IP; dev value, sized for parallel e2e runs)
+      - "traefik.http.middlewares.auth-ratelimit.ratelimit.average=3000"
       - "traefik.http.middlewares.auth-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.auth-ratelimit.ratelimit.burst=200"
+      - "traefik.http.middlewares.auth-ratelimit.ratelimit.burst=1000"
       # HTTP router - rewrite /auth/v1/* to /api/v1/auth/*
       - "traefik.http.routers.auth-api.rule=PathPrefix(`/auth/v1/`)"
       - "traefik.http.routers.auth-api.entrypoints=admin"
@@ -405,10 +405,10 @@ services:
       # Traefik
       - "traefik.enable=true"
       - "traefik.constraint-portfolio=true"
-      # Rate limiting middleware (60 req/min per IP)
-      - "traefik.http.middlewares.public-ratelimit.ratelimit.average=60"
+      # Rate limiting middleware (3000 req/min per IP; dev value, sized for parallel e2e runs)
+      - "traefik.http.middlewares.public-ratelimit.ratelimit.average=3000"
       - "traefik.http.middlewares.public-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.public-ratelimit.ratelimit.burst=100"
+      - "traefik.http.middlewares.public-ratelimit.ratelimit.burst=1000"
       # HTTP router
       - "traefik.http.routers.public-api.rule=PathPrefix(`/api/`)"
       - "traefik.http.routers.public-api.entrypoints=web"
@@ -488,10 +488,10 @@ services:
       # Traefik
       - "traefik.enable=true"
       - "traefik.constraint-portfolio=true"
-      # Rate limiting middleware (30 req/min per IP)
-      - "traefik.http.middlewares.admin-ratelimit.ratelimit.average=30"
+      # Rate limiting middleware (3000 req/min per IP; dev value, sized for parallel e2e runs)
+      - "traefik.http.middlewares.admin-ratelimit.ratelimit.average=3000"
       - "traefik.http.middlewares.admin-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.admin-ratelimit.ratelimit.burst=50"
+      - "traefik.http.middlewares.admin-ratelimit.ratelimit.burst=1000"
       # HTTP router - rewrite /admin-api/v1/* to /api/v1/*
       - "traefik.http.routers.admin-api.rule=PathPrefix(`/admin-api/`)"
       - "traefik.http.routers.admin-api.entrypoints=admin"
@@ -577,10 +577,10 @@ services:
       # Traefik
       - "traefik.enable=true"
       - "traefik.constraint-portfolio=true"
-      # Rate limiting middleware (10 req/min per IP)
-      - "traefik.http.middlewares.files-ratelimit.ratelimit.average=10"
+      # Rate limiting middleware (3000 req/min per IP; dev value, sized for parallel e2e runs)
+      - "traefik.http.middlewares.files-ratelimit.ratelimit.average=3000"
       - "traefik.http.middlewares.files-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.files-ratelimit.ratelimit.burst=20"
+      - "traefik.http.middlewares.files-ratelimit.ratelimit.burst=1000"
       # HTTP router - rewrite /files-api/v1/* to /api/v1/*
       - "traefik.http.routers.files-api.rule=PathPrefix(`/files-api/`)"
       - "traefik.http.routers.files-api.entrypoints=web,admin"
@@ -674,10 +674,10 @@ services:
       # Traefik
       - "traefik.enable=true"
       - "traefik.constraint-portfolio=true"
-      # Rate limiting middleware (10 req/min per IP for contact form)
-      - "traefik.http.middlewares.messaging-ratelimit.ratelimit.average=10"
+      # Rate limiting middleware (3000 req/min per IP; dev value, sized for parallel e2e runs)
+      - "traefik.http.middlewares.messaging-ratelimit.ratelimit.average=3000"
       - "traefik.http.middlewares.messaging-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.messaging-ratelimit.ratelimit.burst=20"
+      - "traefik.http.middlewares.messaging-ratelimit.ratelimit.burst=1000"
       # Public message endpoint - rewrite /message/* to /api/*
       - "traefik.http.routers.messaging-public.rule=PathPrefix(`/message/`)"
       - "traefik.http.routers.messaging-public.entrypoints=web"
