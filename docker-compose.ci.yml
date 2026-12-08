@@ -1,17 +1,12 @@
-# CI-only override: shifts host port bindings to a 1XXXX range so e2e workflows
-# can run on a self-hosted runner without colliding with a local dev stack,
-# and uses its own project name so cleanup (`docker compose down -v`) only
-# removes CI containers/volumes — never the local dev stack.
-# Usage: docker compose -f docker-compose.yml -f docker-compose.ci.yml up
+# e2e.yml's overlay: its own project, network and -ci names, and the portfolio-ci-<repo> images it tags
+# Usage: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --no-build
 
 name: portfolio-ci
 
 services:
   traefik:
     container_name: traefik-ci
-    # See rpg-ci traefik comment: scope to portfolio-ci compose project so this
-    # instance doesn't pick up local-dev portfolio containers via shared docker
-    # socket and round-robin into unreachable backends.
+    # Route only this project's containers, never a local dev stack's on the same Docker socket
     command: !override
       - "--api.dashboard=true"
       - "--api.insecure=false"
@@ -36,66 +31,53 @@ services:
       - "--entrypoints.admin.http.redirections.entrypoint.to=adminsecure"
       - "--entrypoints.admin.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.admin.http.redirections.entrypoint.permanent=true"
-    ports: !override
-      - "127.0.0.1:18080:80"
-      - "127.0.0.1:18443:443"
-      - "127.0.0.1:18081:81"
-      - "127.0.0.1:18843:8443"
-      - "127.0.0.1:18082:82"
-      - "127.0.0.1:19002:8080"
 
   postgres:
     container_name: postgres-ci
-    ports: !override
-      - "127.0.0.1:15432:5432"
 
   redis:
     container_name: redis-ci
-    ports: !override
-      - "127.0.0.1:16379:6379"
-
-  minio:
-    container_name: minio-ci
-    ports: !override
-      - "127.0.0.1:19000:9000"
-      - "127.0.0.1:19001:9001"
-
-  minio-setup:
-    container_name: minio-setup-ci
 
   rabbitmq:
     container_name: rabbitmq-ci
-    ports: !override
-      - "127.0.0.1:25672:5672"
-      - "127.0.0.1:35672:15672"
 
   localstack:
     container_name: localstack-ci
-    ports: !override
-      - "127.0.0.1:14566:4566"
 
   flyway:
     container_name: flyway-ci
 
   auth-service:
     container_name: auth-service-ci
-    image: infrastructure-auth-service
-    # CI frontend origin is rpg-traefik on 18543. Without this override the
-    # auth-service CORS allow-list comes from ALLOWED_ORIGINS_AUTH (defaulted
-    # to local-dev origins) and login XHR from the SPA gets blocked, surfacing
-    # as a "CORS error" in the browser.
-    environment:
-      ALLOWED_ORIGINS: "https://localhost:18543"
-    ports: !override
-      - "127.0.0.1:18084:8084"
+    image: portfolio-ci-auth-service
+
+  admin-api:
+    container_name: admin-api-ci
+    image: portfolio-ci-admin-api
+
+  public-api:
+    container_name: public-api-ci
+    image: portfolio-ci-public-api
 
   files-api:
     container_name: files-api-ci
-    image: infrastructure-files-api
-    environment:
-      ALLOWED_ORIGINS: "https://localhost:18543"
-    ports: !override
-      - "127.0.0.1:18085:8085"
+    image: portfolio-ci-files-api
+
+  messaging-api:
+    container_name: messaging-api-ci
+    image: portfolio-ci-messaging-api
+
+  messaging-service:
+    container_name: messaging-service-ci
+    image: portfolio-ci-messaging-service
+
+  public-web:
+    container_name: public-web-ci
+    image: portfolio-ci-public-web
+
+  admin-web:
+    container_name: admin-web-ci
+    image: portfolio-ci-admin-web
 
 networks:
   network:

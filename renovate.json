@@ -2,14 +2,14 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    ":dependencyDashboard",
     ":semanticCommits",
-    ":separateMajorReleases",
-    ":combinePatchMinorReleases",
-    ":label(infrastructure)"
+    ":label(infrastructure)",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
   ],
   "timezone": "Europe/Riga",
   "schedule": ["every weekend"],
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "matchManagers": ["terraform"],
@@ -27,19 +27,28 @@
       "labels": ["terraform", "manual-review"]
     },
     {
-      "matchManagers": ["dockerfile"],
-      "groupName": "Docker base images",
-      "dependencyDashboardApproval": true,
-      "labels": ["docker", "manual-review"]
-    },
-    {
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "automerge": true,
       "labels": ["ci"]
+    },
+    {
+      "description": "LocalStack stays on 4.14: later images need an account auth token",
+      "matchPackageNames": ["localstack/localstack"],
+      "enabled": false
+    },
+    {
+      "description": "The stack runs the current postgres-image build; latest has no release age to pass",
+      "matchPackageNames": ["ghcr.io/gunarsk-portfolio/postgres-image"],
+      "pinDigests": false
+    },
+    {
+      "description": "Our own workflows skip the release-age wait",
+      "matchPackageNames": ["GunarsK-portfolio/workflows"],
+      "minimumReleaseAge": null
     }
   ],
   "prHourlyLimit": 5,
-  "prConcurrentLimit": 10,
+  "prConcurrentLimit": 20,
   "rebaseWhen": "behind-base-branch"
 }

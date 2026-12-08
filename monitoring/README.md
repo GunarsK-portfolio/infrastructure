@@ -5,15 +5,15 @@ using Prometheus, Loki, Promtail, and Grafana.
 
 ## Components
 
-| Component | Version | Port | Purpose |
-| ----------- | --------- | ------ | --------- |
-| **Prometheus** | v3.7.3 | 9090 | Metrics collection (30d retention) |
-| **Loki** | 3.6.0 | 3100 | Log aggregation (7d retention) |
-| **Promtail** | 3.6.0 | 9080 | Log shipper (⚠️ EOL Mar 2026) |
-| **Grafana** | 12.2.1 | 3000 | Dashboards & visualization |
-| **OTel Collector** | 0.139.0 | 4317/4318 | OTLP receiver (Claude) |
-| **Postgres Exporter** | v0.18.1 | 9187 | PostgreSQL metrics |
-| **Redis Exporter** | v1.80.0 | 9121 | Redis metrics |
+| Component | Port | Purpose |
+| ----------- | ------ | --------- |
+| **Prometheus** | 9090 | Metrics collection (30d retention) |
+| **Loki** | 3100 | Log aggregation (7d retention) |
+| **Promtail** | 9080 | Log shipper (⚠️ EOL Mar 2026) |
+| **Grafana** | 3000 | Dashboards & visualization |
+| **OTel Collector** | 4317/4318 | OTLP receiver (Claude) |
+| **Postgres Exporter** | 9187 | PostgreSQL metrics |
+| **Redis Exporter** | 9121 | Redis metrics |
 
 **Grafana Credentials**: Configurable via environment variables
 (default: admin / admin)
@@ -40,7 +40,7 @@ task monitoring:open    # Open Grafana
 
 ```bash
 cd infrastructure
-docker-compose -f docker-compose.monitoring.yml up -d
+docker compose -f docker-compose.monitoring.yml up -d
 open http://localhost:3000
 ```
 
@@ -64,7 +64,7 @@ Go Services → /metrics → Prometheus ┐
 
 ```bash
 cd your-service
-go get github.com/GunarsK-portfolio/portfolio-common@v0.4.0
+go get github.com/GunarsK-portfolio/portfolio-common@latest
 go mod tidy
 ```
 

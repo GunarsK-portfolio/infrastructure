@@ -331,47 +331,23 @@ tasks:
       - task ci:all
 
   # E2E Testing operations
-  e2e:admin:
-    desc: Run admin-web E2E tests (requires services running)
-    dir: ../e2e-tests
-    cmds:
-      - task test:admin
-
-  e2e:admin:headless:
-    desc: Run admin-web E2E tests in headless mode
-    dir: ../e2e-tests
-    cmds:
-      - task test:admin:headless
-
-  e2e:public:
-    desc: Run public-web E2E tests (requires services running)
-    dir: ../e2e-tests
-    cmds:
-      - task test:public
-
-  e2e:public:headless:
-    desc: Run public-web E2E tests in headless mode
-    dir: ../e2e-tests
-    cmds:
-      - task test:public:headless
-
   e2e:setup:
     desc: Setup E2E testing environment
     dir: ../e2e-tests
     cmds:
       - task setup
 
-  e2e:ci:admin:
-    desc: Run admin-web E2E tests for CI (headless, with linting)
+  e2e:test:
+    desc: Run the full E2E suite (requires services running)
     dir: ../e2e-tests
     cmds:
-      - task ci:admin
+      - task test
 
-  e2e:ci:public:
-    desc: Run public-web E2E tests for CI (headless, with linting)
+  e2e:test:headless:
+    desc: Run the full E2E suite in headless mode
     dir: ../e2e-tests
     cmds:
-      - task ci:public
+      - task test:headless
 
   # CI/CD tasks (infrastructure repo only)
   ci:all:
@@ -391,6 +367,7 @@ tasks:
     desc: Validate docker compose configuration syntax
     cmds:
       - docker compose config --quiet --no-interpolate
+      - docker compose -f docker-compose.yml -f docker-compose.ci.yml config --quiet --no-interpolate
 
   ci:lint-yaml:
     desc: Lint YAML files
@@ -403,7 +380,7 @@ tasks:
   ci:lint-shell:
     desc: Lint shell scripts
     cmds:
-      - shellcheck scripts/*.sh
+      - shellcheck scripts/*.sh docker/*/*.sh
 
   ci:lint-python:
     desc: Lint Python scripts

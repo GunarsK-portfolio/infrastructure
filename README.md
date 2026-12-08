@@ -31,23 +31,22 @@ reverse proxy setup for running all portfolio services together.
 
 ### Infrastructure Services
 
-- **Traefik v3.6.1** - Reverse proxy and load balancer
+- **Traefik** - Reverse proxy and load balancer
 - **PostgreSQL 18** - Main database
-- **Redis 8.2** - Session and cache store
-- **RabbitMQ 4.2** - Message broker for async processing
-- **LocalStack 4.11** - AWS service emulation (SES for local email testing)
-- **MinIO** - S3-compatible object storage (⚠️ no longer updated on Docker Hub)
-- **Flyway 11.1.0** - Database migrations
+- **Redis** - Session and cache store
+- **RabbitMQ** - Message broker for async processing
+- **LocalStack 4.14** - AWS service emulation (SES email and S3 file storage)
+- **Flyway** - Database migrations
 
 ### Observability Stack (Optional)
 
-- **OpenTelemetry Collector 0.139.0** - Receives telemetry from Claude Code
-- **Prometheus v3.7.3** - Metrics collection and storage (30d retention)
-- **Loki 3.6.0** - Log aggregation and indexing
-- **Promtail 3.6.0** - Log shipping (⚠️ deprecated, EOL Mar 2026)
-- **Grafana 12.2.1** - Metrics and logs visualization
-- **Postgres Exporter v0.18.1** - PostgreSQL metrics
-- **Redis Exporter v1.80.0** - Redis metrics
+- **OpenTelemetry Collector** - Receives telemetry from Claude Code
+- **Prometheus** - Metrics collection and storage (30d retention)
+- **Loki** - Log aggregation and indexing
+- **Promtail** - Log shipping (⚠️ deprecated, EOL Mar 2026)
+- **Grafana** - Metrics and logs visualization
+- **Postgres Exporter** - PostgreSQL metrics
+- **Redis Exporter** - Redis metrics
 
 > See [monitoring/README.md](monitoring/README.md) for observability
 > stack setup and usage.
@@ -134,8 +133,7 @@ task monitoring:up
 | - Files API Docs | <http://localhost:82/files/> | - |
 | - Messaging API Docs | <http://localhost:82/messaging/> | - |
 | Traefik Dashboard | <http://localhost:9002> | - |
-| MinIO Console | <http://localhost:9001> | minioadmin / minioadmin |
-| RabbitMQ Management | <http://localhost:15672> | rabbitmq / rabbitmq |
+| RabbitMQ Management | <http://localhost:15672> | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
 | **Grafana** | <http://localhost:3000> | admin / admin |
 | **Prometheus** | <http://localhost:9090> | - |
 
@@ -224,12 +222,8 @@ task monitoring:targets  # Open Prometheus targets page
 
 # E2E Testing
 task e2e:setup           # Setup E2E testing environment (install dependencies)
-task e2e:admin           # Run admin-web E2E tests (browser visible)
-task e2e:admin:headless  # Run admin-web E2E tests in headless mode
-task e2e:public          # Run public-web E2E tests (browser visible)
-task e2e:public:headless # Run public-web E2E tests in headless mode
-task e2e:ci:admin        # Run admin E2E tests for CI (headless + linting)
-task e2e:ci:public       # Run public E2E tests for CI (headless + linting)
+task e2e:test            # Run the full E2E suite (browser visible)
+task e2e:test:headless   # Run the full E2E suite in headless mode
 
 # CI/CD tasks
 task ci:all              # Run all CI checks
@@ -244,12 +238,12 @@ task ci:install-tools    # Install CI/CD linting tools
 ### Using Docker Compose Directly
 
 ```bash
-docker-compose up -d                    # Start services
-docker-compose down                     # Stop services
-docker-compose logs -f [service]        # View logs
-docker-compose ps                       # List services
-docker-compose restart [service]        # Restart service
-docker-compose up -d --build [service]  # Rebuild service
+docker compose up -d                    # Start services
+docker compose down                     # Stop services
+docker compose logs -f [service]        # View logs
+docker compose ps                       # List services
+docker compose restart [service]        # Restart service
+docker compose up -d --build [service]  # Rebuild service
 ```
 
 ## Port Mapping
@@ -277,9 +271,7 @@ docker-compose up -d --build [service]  # Rebuild service
 | 6379 | Redis | 127.0.0.1 (localhost only) |
 | 5672 | RabbitMQ AMQP | 127.0.0.1 (localhost only) |
 | 15672 | RabbitMQ Management | 127.0.0.1 (localhost only) |
-| 4566 | LocalStack (SES) | 127.0.0.1 (localhost only) |
-| 9000 | MinIO API | 0.0.0.0 (all interfaces) |
-| 9001 | MinIO Console | 0.0.0.0 (all interfaces) |
+| 4566 | LocalStack (SES, S3) | 127.0.0.1 (localhost only) |
 | 9002 | Traefik Dashboard | 0.0.0.0 (all interfaces) |
 
 ### Observability Ports
@@ -333,19 +325,14 @@ cp .env.example .env
 - Change all passwords and secrets
 - Use strong random values for `JWT_SECRET`
 - Update service URLs to production hostnames
-- Enable SSL (`S3_USE_SSL=true`) for MinIO if using HTTPS
+- Enable SSL (`S3_USE_SSL=true`) for S3 over HTTPS
 - Adjust JWT expiry times based on security requirements
 - HTTP→HTTPS redirect is enabled by default (permanent 301 redirects)
 
 ### SSL/TLS Certificates
 
-Certificate paths are configurable via environment variables:
-
-- `TRAEFIK_CERT_DIR` - Directory containing certificates
-  (default: `./docker/traefik/certs`)
-- `TLS_CERT_FILE` - Certificate filename (default: `localhost.crt`)
-- `TLS_KEY_FILE` - Private key filename
-  (default: `localhost.key`)
+`TRAEFIK_CERT_DIR` is the directory holding `localhost.crt` and
+`localhost.key` (default: `./docker/traefik/certs`).
 
 For local development, self-signed certificates are in
 `docker/traefik/certs/`. See
@@ -369,7 +356,7 @@ Migrations run automatically on startup via Flyway from
 
 All services have memory limits configured:
 
-- **Infrastructure** (Traefik, Postgres, Redis, MinIO): 128M-512M
+- **Infrastructure** (Traefik, Postgres, Redis, LocalStack): 128M-512M
 - **Go services** (APIs): 256M limit, 128M reserved
 - **Web services** (Vue apps): 128M limit, 64M reserved
 
@@ -406,7 +393,7 @@ VITE_PUBLIC_USE_MOCK_DATA=true   # Use mock data (no backend needed)
 
 1. Update `VITE_PUBLIC_USE_MOCK_DATA` in `.env`
 1. Rebuild the public-web service: `task public-web:rebuild` or
-   `docker-compose up -d --build public-web`
+   `docker compose up -d --build public-web`
 
 **Note**: Mock data mode is useful for frontend development without
 running the backend services.
@@ -418,7 +405,7 @@ For local development without Docker:
 1. Start only infrastructure services:
 
 ```bash
-docker-compose up -d postgres redis minio flyway
+docker compose up -d postgres redis rabbitmq localstack flyway
 ```
 
 1. Run each application service locally (see individual service READMEs)
@@ -440,15 +427,11 @@ task e2e:setup
 # Start all services (if not already running)
 task services:up
 
-# Run admin tests (browser visible)
-task e2e:admin
+# Run the full suite (browser visible)
+task e2e:test
 
-# Run public tests (browser visible)
-task e2e:public
-
-# Run tests in headless mode (faster)
-task e2e:admin:headless
-task e2e:public:headless
+# Run it in headless mode (faster)
+task e2e:test:headless
 ```
 
 ### Admin-Web Test Suites
@@ -531,8 +514,8 @@ task monitoring:up
 - `postgres_data` - Database
 - `redis_data` - Cache
 - `rabbitmq_data` - Message broker
-- `localstack_data` - AWS service emulation (SES)
-- `minio_data` - Object storage
+- `localstack_data` - LocalStack cache; its S3 objects and SES state
+  reset on every LocalStack restart
 
 ### Monitoring Volumes
 

@@ -2,102 +2,46 @@ name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main, develop ]
-  workflow_dispatch: # Allow manual trigger
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  # Job 1: Validate YAML files
-  yaml-lint:
-    name: YAML Lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: YAML Lint
-        uses: ibiqlik/action-yamllint@v3.1.1
-        with:
-          file_or_dir: .
-          config_file: .yamllint.yml
-          strict: true
-        continue-on-error: true
-
-  # Job 2: Validate Docker Compose
-  docker-compose-validate:
-    name: Docker Compose Validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Validate docker-compose.yml syntax
-        run: docker compose config --quiet --no-interpolate
-
-  # Job 3: Lint shell scripts
   shellcheck:
     name: Shell Script Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Run ShellCheck
-        uses: ludeeus/action-shellcheck@master
+        uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38 # 2.0.0
         with:
+          version: v0.11.0
           severity: warning
-          scandir: './scripts'
-        continue-on-error: true
 
-  # Job 4: Validate Python scripts
   python-lint:
     name: Python Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.14'
+          python-version: "3.13"
 
       - name: Install flake8
-        run: pip install flake8
+        run: pip install --quiet flake8==7.5.0
 
       - name: Lint Python scripts
-        run: flake8 scripts/ --max-line-length=120 --ignore=E501
-        continue-on-error: true
+        run: flake8 scripts/ --max-line-length=120
 
-  # Job 5: Security - Check for secrets
-  secret-scan:
-    name: Secret Scanning
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: TruffleHog Secret Scan
-        uses: trufflesecurity/trufflehog@v3.97.4
-        with:
-          extra_args: --only-verified
-
-  # Job 6: Markdown lint
-  markdown-lint:
-    name: Markdown Lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Lint Markdown files
-        uses: DavidAnson/markdownlint-cli2-action@v24.2.0
-        with:
-          globs: '**/*.md'
-        continue-on-error: true
-
-  # Job 7: Terraform validation and linting
   terraform-lint:
     name: Terraform Lint
     runs-on: ubuntu-latest
@@ -106,16 +50,15 @@ jobs:
         working-directory: ./terraform
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
           terraform_version: 1.13.5
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
-        continue-on-error: false
 
       - name: Terraform Init
         run: terraform init -backend=false
@@ -124,41 +67,43 @@ jobs:
         run: terraform validate
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v6
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6
         with:
-          tflint_version: latest
+          tflint_version: v0.66.0
 
+      # Unauthenticated plugin downloads hit the GitHub API rate limit
       - name: TFLint Init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init
 
       - name: Run TFLint
         run: tflint --recursive --format compact
 
-  # Workflow lint - Validate GitHub Actions workflows
-  workflow-lint:
-    name: Workflow Lint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+  repo-checks:
+    name: Repo checks
+    uses: GunarsK-portfolio/workflows/.github/workflows/repo-checks.yml@91debd9e8ff9c4b367053ede646ce91544355861 # main
+    with:
+      markdown-globs: '**/*.md'
+      yaml-lint: true
+      compose-validate: true
+    permissions:
+      contents: read
 
-      - name: Install actionlint
-        run: bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-
-      - name: Run actionlint
-        run: ./actionlint -color
-
-  # Summary job - require all to pass
   ci-success:
     name: CI Success
-    runs-on: ubuntu-latest
-    needs: [yaml-lint, docker-compose-validate, shellcheck, python-lint, secret-scan, markdown-lint, terraform-lint, workflow-lint]
     if: always()
+    runs-on: ubuntu-latest
+    needs: [shellcheck, python-lint, terraform-lint, repo-checks]
     steps:
       - name: Check all jobs status
         run: |
           if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" ]]; then
             echo "One or more CI jobs failed"
+            exit 1
+          fi
+          if [[ "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "One or more CI jobs were cancelled"
             exit 1
           fi
           echo "All CI jobs passed successfully!"
