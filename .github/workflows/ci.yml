@@ -55,7 +55,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
         with:
-          terraform_version: v1.17.2
+          terraform_version: v1.17.3
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
@@ -82,7 +82,7 @@ jobs:
 
   repo-checks:
     name: Repo checks
-    uses: GunarsK-portfolio/workflows/.github/workflows/repo-checks.yml@f84106ee94e1e5959032ac66e617060d13475632 # main
+    uses: GunarsK-portfolio/workflows/.github/workflows/repo-checks.yml@8f4eefe57b1e731b1ec1b01a34615439dca1b51c # main
     with:
       markdown-globs: '**/*.md'
       yaml-lint: true
