@@ -4,19 +4,12 @@ Generate secure passwords and secrets for local development environment.
 This script creates a .env file with randomly generated credentials.
 """
 
-import os
 import secrets
 import string
 import sys
 from pathlib import Path
 
-
-def write_private(path, text):
-    """Create owner-only with LF endings. Permissions are a no-op on Windows."""
-    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(handle, 'w', encoding='utf-8', newline='\n') as env_file:
-        env_file.write(text)
-    os.chmod(path, 0o600)
+from envfile import write_private
 
 
 def generate_password(length=32):
@@ -65,10 +58,6 @@ def generate_env_file(infrastructure_dir, force=False):
         # Redis password
         'REDIS_PASSWORD': generate_password(32),
 
-        # RabbitMQ password
-        # Note: Local dev uses alphanumeric charset; AWS Secrets Manager may use additional specials
-        'RABBITMQ_PASSWORD': generate_password(32),
-
         # S3 credentials
         'S3_SECRET_KEY': generate_password(48),
 
@@ -87,7 +76,6 @@ def generate_env_file(infrastructure_dir, force=False):
         'portfolio_public_dev_pass': secrets_map['DB_PASSWORD_READONLY'],
         'portfolio_messaging_dev_pass': secrets_map['DB_PASSWORD_MESSAGING'],
         'redis_dev_pass': secrets_map['REDIS_PASSWORD'],
-        'rabbitmq_dev_pass': secrets_map['RABBITMQ_PASSWORD'],
         'files-api-secret-change-in-production': secrets_map['S3_SECRET_KEY'],
         'your-secret-key-change-in-production': secrets_map['JWT_SECRET'],
     }
@@ -141,9 +129,7 @@ def generate_env_file(infrastructure_dir, force=False):
 
 
 def main():
-    # Determine the infrastructure directory
-    script_dir = Path(__file__).parent
-    infrastructure_dir = script_dir.parent
+    infrastructure_dir = Path(__file__).resolve().parents[2]
 
     print("=" * 80)
     print("Portfolio Infrastructure - Secret Generator")
@@ -157,8 +143,9 @@ def main():
 
     print("\nNext steps:")
     print("  1. Review the generated .env file")
-    print("  2. Run 'task services:up' or 'docker compose up -d' to start services")
-    print("  3. Keep .secrets.txt in a secure location (password manager, encrypted vault, etc.)")
+    print("  2. Run 'task env:sync' to rebuild each service repo's .env with these secrets")
+    print("  3. Run 'task services:up' or 'docker compose up -d' to start services")
+    print("  4. Keep .secrets.txt in a secure location (password manager, encrypted vault, etc.)")
     print("\n")
 
 

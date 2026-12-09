@@ -17,7 +17,7 @@ and 2 Vue.js frontends. Infrastructure differs between local development
 | admin-api | 8083 | Admin CRUD operations | portfolio_admin |
 | files-api | 8085 | File upload/download | portfolio_admin |
 | messaging-api | 8086 | Contact form API | portfolio_messaging |
-| messaging-service | 8087 | Email worker (RabbitMQ) | portfolio_messaging |
+| messaging-service | 8087 | Email worker (SQS) | portfolio_messaging |
 | public-web | 8080 | Public Vue.js frontend | - |
 | admin-web | 8080 | Admin Vue.js frontend | - |
 
@@ -56,8 +56,7 @@ flowchart LR
     subgraph Data
         PG[(PostgreSQL)]
         REDIS[(Redis)]
-        RMQ[(RabbitMQ)]
-        LS[(LocalStack SES + S3)]
+        LS[(LocalStack SES + S3 + SQS)]
     end
 
     PUB --> T
@@ -76,12 +75,12 @@ flowchart LR
 
     PA --> PG
     MA --> PG
-    MA --> RMQ
-    MS --> RMQ
+    MA --> LS
     MS --> PG
     MS --> LS
     AUTH --> PG
     AUTH --> REDIS
+    AUTH --> LS
     AA --> PG
     FA --> PG
     FA --> LS
@@ -92,8 +91,8 @@ flowchart LR
 | Flow | Path |
 | ------ | ------ |
 | Portfolio data | public-web → public-api → PostgreSQL |
-| Contact form | public-web → messaging-api → PostgreSQL + RabbitMQ |
-| Email notifications | messaging-service → RabbitMQ → SES |
+| Contact form | public-web → messaging-api → PostgreSQL + SQS |
+| Email notifications | SQS → messaging-service → SES |
 | Public images | public-web → files-api → PostgreSQL + S3 |
 | Login/sessions | admin-web → auth-service → PostgreSQL + Redis |
 | Admin CRUD | admin-web → admin-api → PostgreSQL |
@@ -115,40 +114,39 @@ flowchart LR
 
 ### Service → Data Store Connections
 
-| Service | PostgreSQL Role | Redis | RabbitMQ | S3 | SES |
+| Service | PostgreSQL Role | Redis | SQS | S3 | SES |
 | --------- | ----------------- | ------- | ---------- | ------- | ----- |
 | public-api | portfolio_public (SELECT only) | - | - | - | - |
 | messaging-api | portfolio_messaging | - | ✓ (publish) | - | - |
 | messaging-service | portfolio_messaging | - | ✓ (consume) | - | ✓ |
-| auth-service | portfolio_admin | ✓ | - | - | - |
+| auth-service | portfolio_admin | ✓ | ✓ (publish) | - | - |
 | admin-api | portfolio_admin | - | - | - | - |
 | files-api | portfolio_admin | - | - | ✓ | - |
 
 ### Message Queue Strategy
 
-**Queue Configuration:**
+**Queue Configuration** (`docker/localstack/init-sqs.sh`):
 
-- Exchange: `contact_messages` (direct)
-- Queue: `contact_messages` (durable)
-- Retry delays: 1m → 5m → 30m → 2h → 12h (exponential backoff)
-
-**Message Durability:**
-
-- Messages are persistent (delivery mode 2)
-- Queue is durable (survives broker restart)
-- Consumer uses manual acknowledgment
+- Queue: `emails` (standard), visibility 90s, retention 4 days
+- DLQ: `emails_dlq`, retention 14 days (manual inspection required)
+- Message: `EmailEvent{emailId}`; auth-service and messaging-api publish,
+  messaging-service consumes
 
 **Retry & Dead Letter Handling:**
 
-- Failed messages are requeued with delay headers
-- After 5 retries (12h total), message is moved to DLQ
-- DLQ: `contact_messages.dlq` (manual inspection required)
+- A failed message retries by changing its visibility: 1m → 5m → 30m → 2h → 11h
+  (SQS caps visibility at 12h from receive)
+- The retry budget is the email row's `attempts`: the sixth failed attempt
+  sends the message to `emails_dlq`
+- Permanent errors (a body that is not JSON) go to `emails_dlq` without a retry
+- `maxReceiveCount` 9 is a backstop for messages the consumer never settles
 
-**Consumer Scaling:**
+**Consumer:**
 
-- Single consumer instance (contact form volume is low)
-- Prefetch limit: 1 (process one message at a time)
-- For higher volume: scale horizontally with `consumer_tag` uniqueness
+- Long polling 20s, never more messages than free worker slots
+- Each SES send is bounded by `EMAIL_SEND_TIMEOUT` (30s);
+  `SQS_VISIBILITY_TIMEOUT` must be at least twice that
+- Startup checks both queues with `GetQueueAttributes`
 
 **Monitoring:**
 
@@ -159,7 +157,7 @@ flowchart LR
 | DLQ depth | >0 | Manual review required |
 
 Docker Network: `infrastructure_network`
-Volumes: `postgres_data`, `redis_data`, `rabbitmq_data`, `localstack_data`
+Volumes: `postgres_data`, `redis_data`, `localstack_data`
 
 ### Local Service URLs
 
@@ -169,7 +167,6 @@ Volumes: `postgres_data`, `redis_data`, `rabbitmq_data`, `localstack_data`
 | Admin Panel | <https://localhost:8443> |
 | Swagger Docs | <http://localhost:82> |
 | Traefik Dashboard | <http://localhost:9002> |
-| RabbitMQ Management | <http://localhost:15672> |
 
 ---
 
@@ -449,7 +446,8 @@ Layer 4: Database
 ### Local Development (.env files)
 
 See [.env.example](../.env.example) for all required environment variables.
-Generate secure credentials with `task secrets:generate`.
+Generate secure credentials with `task secrets:generate`, then rebuild each
+service repo's `.env` with them through `task env:sync`.
 
 ---
 
@@ -501,9 +499,7 @@ docker compose up -d
 | 8443 | Admin HTTPS (Traefik) |
 | 5432 | PostgreSQL (localhost only) |
 | 6379 | Redis (localhost only) |
-| 5672 | RabbitMQ AMQP (localhost only) |
-| 15672 | RabbitMQ Management (localhost only) |
-| 4566 | LocalStack SES + S3 (localhost only) |
+| 4566 | LocalStack SES + S3 + SQS (localhost only) |
 | 9002 | Traefik Dashboard |
 
 ### Production (Internal)

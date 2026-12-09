@@ -3,18 +3,27 @@ version: '3'
 tasks:
   # Top-level tasks
   init:
-    desc: Initialize environment (generate secrets and start services)
+    desc: Initialize environment (generate secrets, distribute them, start services)
     cmds:
       - task: secrets:generate
+      - task: env:sync
       - task: services:up
 
   # Secrets management
   secrets:generate:
     desc: Generate secure passwords and secrets for .env file
     cmds:
-      - cmd: python scripts/generate-secrets.py {{.CLI_ARGS}}
+      - cmd: python scripts/env/generate-secrets.py {{.CLI_ARGS}}
         platforms: [windows]
-      - cmd: python3 scripts/generate-secrets.py {{.CLI_ARGS}}
+      - cmd: python3 scripts/env/generate-secrets.py {{.CLI_ARGS}}
+        platforms: [linux, darwin]
+
+  env:sync:
+    desc: Rebuild every consumer repo's .env from its example, with infra's secrets
+    cmds:
+      - cmd: python scripts/env/sync-env.py {{.CLI_ARGS}}
+        platforms: [windows]
+      - cmd: python3 scripts/env/sync-env.py {{.CLI_ARGS}}
         platforms: [linux, darwin]
 
   # Services stack operations (docker-compose)
@@ -377,7 +386,7 @@ tasks:
   ci:lint-shell:
     desc: Lint shell scripts
     cmds:
-      - shellcheck scripts/*.sh docker/*/*.sh
+      - shellcheck docker/*/*.sh
 
   ci:lint-python:
     desc: Lint Python scripts
