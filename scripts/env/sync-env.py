@@ -106,6 +106,13 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('-')]
     targets = [Path(a).resolve() for a in args] if args else [root / n for n in TARGETS]
 
+    # The directory name picks the DB role, so an unknown name could receive another repo's credentials
+    unknown = [repo_dir for repo_dir in targets if repo_dir.name not in TARGETS]
+    if unknown:
+        for repo_dir in unknown:
+            print(f"Error: {repo_dir} is not one of {', '.join(TARGETS)}")
+        sys.exit(1)
+
     # Resolve every target up front so a bad path cannot leave repos half-synced
     bases = [(repo_dir, resolve_base(repo_dir)) for repo_dir in targets]
     unresolved = [repo_dir for repo_dir, base in bases if base is None]
