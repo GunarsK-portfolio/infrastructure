@@ -27,7 +27,7 @@ volumes:
 services:
   # OpenTelemetry Collector - Receives telemetry from Claude Code
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.161.0
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
     container_name: otel-collector
     restart: unless-stopped
     command: ["--config=/etc/otel-collector-config.yml"]
@@ -52,16 +52,10 @@ services:
         reservations:
           cpus: '0.25'
           memory: 256M
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:13133/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
 
   # Prometheus - Metrics collection and storage
   prometheus:
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     container_name: prometheus
     restart: unless-stopped
     command:
@@ -99,7 +93,7 @@ services:
 
   # Loki - Log aggregation
   loki:
-    image: grafana/loki:3.7.8
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: loki
     restart: unless-stopped
     ports:
@@ -121,12 +115,6 @@ services:
         reservations:
           cpus: '0.25'
           memory: 256M
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3100/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
 
   # Promtail - Log shipper (ships Docker logs to Loki)
   # NOTE: Promtail is deprecated and enters EOL on March 2, 2026
@@ -156,7 +144,15 @@ services:
           cpus: '0.1'
           memory: 128M
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9080/ready"]
+      # The image has bash but no HTTP client
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9080 &&
+          printf 'GET /ready HTTP/1.0\r\n\r\n' >&3 &&
+          head -1 <&3 | grep -q ' 200 '
       interval: 30s
       timeout: 10s
       retries: 3
@@ -164,7 +160,7 @@ services:
 
   # Grafana - Visualization and dashboards
   grafana:
-    image: grafana/grafana:13.2.2
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     container_name: grafana
     restart: unless-stopped
     ports:
@@ -202,30 +198,9 @@ services:
       retries: 3
       start_period: 30s
 
-  # Optional: Node Exporter - Host metrics (CPU, memory, disk, network)
-  # Uncomment to enable host-level monitoring
-  # node-exporter:
-  #   image: prom/node-exporter:latest
-  #   container_name: node-exporter
-  #   restart: unless-stopped
-  #   command:
-  #     - '--path.procfs=/host/proc'
-  #     - '--path.sysfs=/host/sys'
-  #     - '--path.rootfs=/host'
-  #     - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
-  #   ports:
-  #     - "9100:9100"
-  #   volumes:
-  #     - /proc:/host/proc:ro
-  #     - /sys:/host/sys:ro
-  #     - /:/host:ro
-  #   networks:
-  #     - monitoring
-
-  # cAdvisor - Container metrics
   # PostgreSQL Exporter - Database metrics
   postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:v0.20.1
+    image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
     container_name: postgres-exporter
     restart: unless-stopped
     environment:
@@ -256,7 +231,7 @@ services:
 
   # Redis Exporter - Cache metrics
   redis-exporter:
-    image: oliver006/redis_exporter:v1.92.0
+    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
     container_name: redis-exporter
     restart: unless-stopped
     environment:
@@ -270,12 +245,6 @@ services:
     labels:
       logging: "promtail"
       environment: "development"
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:9121/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
     deploy:
       resources:
         limits:
