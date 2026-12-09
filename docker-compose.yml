@@ -154,43 +154,15 @@ services:
         reservations:
           memory: 128M
 
-  # RabbitMQ Message Broker
-  rabbitmq:
-    image: rabbitmq:4.3-management-alpine
-    container_name: rabbitmq
-    restart: unless-stopped
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-    networks:
-      - network
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-
-  # LocalStack (AWS SES and S3 emulation for local development)
+  # LocalStack (AWS SES, S3 and SQS emulation for local development)
   localstack:
     image: localstack/localstack:4.14@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
     container_name: localstack
     restart: unless-stopped
     environment:
-      SERVICES: ses,s3
+      SERVICES: ses,s3,sqs
       DEBUG: 0
-      AWS_DEFAULT_REGION: ${AWS_REGION:-eu-north-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION}
     ports:
       - "127.0.0.1:4566:4566"
     volumes:
@@ -199,7 +171,7 @@ services:
     networks:
       - network
     healthcheck:
-      # Healthy only once the init scripts have all succeeded, so files-api starts after its buckets exist
+      # Healthy only once the init scripts have all succeeded, so the bucket and queues exist before their users start
       test:
         - CMD-SHELL
         - >-
@@ -275,21 +247,17 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS_AUTH}
       # Swagger (development only)
       - SWAGGER_HOST=${SWAGGER_HOST_AUTH}
-      # Email verification (publishes directly to RabbitMQ)
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=${RABBITMQ_PORT}
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_TLS=${RABBITMQ_TLS}
-      - RABBITMQ_EXCHANGE=${RABBITMQ_EXCHANGE}
-      - RABBITMQ_QUEUE=${RABBITMQ_QUEUE}
-      - RABBITMQ_RETRY_DELAYS=${RABBITMQ_RETRY_DELAYS}
+      # Email verification (publishes to the emails queue)
       - VERIFY_RATE_LIMIT_MAX=${VERIFY_RATE_LIMIT_MAX}
       - VERIFY_RATE_LIMIT_WINDOW=${VERIFY_RATE_LIMIT_WINDOW}
-      # Google OAuth (optional)
-      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
-      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
-      - GOOGLE_REDIRECT_URL=${GOOGLE_REDIRECT_URL}
+      # The email queue reaches the un-prefixed names every service reads
+      - SQS_QUEUE_URL=${SQS_EMAIL_QUEUE_URL}
+      - SQS_DLQ_URL=${SQS_EMAIL_DLQ_URL}
+      - SQS_REGION=${AWS_REGION}
+      - SQS_ENDPOINT=${SQS_ENDPOINT}
+      # LocalStack accepts any credentials, but the AWS signer needs some
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
     ports:
       - "8084:8084"
     networks:
@@ -299,7 +267,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      rabbitmq:
+      localstack:
         condition: service_healthy
       flyway:
         condition: service_completed_successfully
@@ -534,6 +502,7 @@ services:
       - S3_ACCESS_KEY=${S3_ACCESS_KEY}
       - S3_SECRET_KEY=${S3_SECRET_KEY}
       - S3_USE_SSL=${S3_USE_SSL}
+      - S3_BUCKET=${S3_BUCKET}
       - JWT_SECRET=${JWT_SECRET}
       - MAX_FILE_SIZE=${MAX_FILE_SIZE}
       - ALLOWED_FILE_TYPES=${ALLOWED_FILE_TYPES}
@@ -620,20 +589,14 @@ services:
       - DB_PASSWORD=${DB_PASSWORD_MESSAGING}
       - DB_NAME=${POSTGRES_DB}
       - JWT_SECRET=${JWT_SECRET}
-      # RabbitMQ
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=${RABBITMQ_PORT}
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_EXCHANGE=${RABBITMQ_EXCHANGE}
-      - RABBITMQ_QUEUE=${RABBITMQ_QUEUE}
-      - RABBITMQ_RETRY_DELAYS=${RABBITMQ_RETRY_DELAYS}
-      - RABBITMQ_HEARTBEAT=${RABBITMQ_HEARTBEAT}
-      - RABBITMQ_PUBLISHER_CONFIRMS=${RABBITMQ_PUBLISHER_CONFIRMS}
-      - RABBITMQ_RECONNECT=${RABBITMQ_RECONNECT}
-      - RABBITMQ_RECONNECT_MAX_ATTEMPTS=${RABBITMQ_RECONNECT_MAX_ATTEMPTS}
-      - RABBITMQ_RECONNECT_INITIAL_DELAY=${RABBITMQ_RECONNECT_INITIAL_DELAY}
-      - RABBITMQ_RECONNECT_MAX_DELAY=${RABBITMQ_RECONNECT_MAX_DELAY}
+      # The email queue reaches the un-prefixed names every service reads
+      - SQS_QUEUE_URL=${SQS_EMAIL_QUEUE_URL}
+      - SQS_DLQ_URL=${SQS_EMAIL_DLQ_URL}
+      - SQS_REGION=${AWS_REGION}
+      - SQS_ENDPOINT=${SQS_ENDPOINT}
+      # LocalStack accepts any credentials, but the AWS signer needs some
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
       # Logging
       - LOG_LEVEL=${LOG_LEVEL}
       - LOG_FORMAT=${LOG_FORMAT}
@@ -651,7 +614,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      rabbitmq:
+      localstack:
         condition: service_healthy
       flyway:
         condition: service_completed_successfully
@@ -730,26 +693,19 @@ services:
       - DB_USER=${DB_USER_MESSAGING}
       - DB_PASSWORD=${DB_PASSWORD_MESSAGING}
       - DB_NAME=${POSTGRES_DB}
-      # RabbitMQ
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=${RABBITMQ_PORT}
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-      - RABBITMQ_EXCHANGE=${RABBITMQ_EXCHANGE}
-      - RABBITMQ_QUEUE=${RABBITMQ_QUEUE}
-      - RABBITMQ_RETRY_DELAYS=${RABBITMQ_RETRY_DELAYS}
-      - RABBITMQ_RETRY_JITTER=${RABBITMQ_RETRY_JITTER}
-      - RABBITMQ_HEARTBEAT=${RABBITMQ_HEARTBEAT}
-      - RABBITMQ_PUBLISHER_CONFIRMS=${RABBITMQ_PUBLISHER_CONFIRMS}
-      - RABBITMQ_RECONNECT=${RABBITMQ_RECONNECT}
-      - RABBITMQ_RECONNECT_MAX_ATTEMPTS=${RABBITMQ_RECONNECT_MAX_ATTEMPTS}
-      - RABBITMQ_RECONNECT_INITIAL_DELAY=${RABBITMQ_RECONNECT_INITIAL_DELAY}
-      - RABBITMQ_RECONNECT_MAX_DELAY=${RABBITMQ_RECONNECT_MAX_DELAY}
-      - RABBITMQ_PREFETCH_COUNT=${RABBITMQ_PREFETCH_COUNT}
-      - RABBITMQ_CONSUMER_TAG=${RABBITMQ_CONSUMER_TAG}
-      - RABBITMQ_CONSUMER_CONCURRENCY=${RABBITMQ_CONSUMER_CONCURRENCY}
+      # The email queue reaches the un-prefixed names every service reads
+      - SQS_QUEUE_URL=${SQS_EMAIL_QUEUE_URL}
+      - SQS_DLQ_URL=${SQS_EMAIL_DLQ_URL}
+      - SQS_REGION=${AWS_REGION}
+      - SQS_ENDPOINT=${SQS_ENDPOINT}
+      - SQS_RETRY_DELAYS=${SQS_EMAIL_RETRY_DELAYS}
+      - SQS_RETRY_JITTER=${SQS_EMAIL_RETRY_JITTER}
+      - SQS_VISIBILITY_TIMEOUT=${SQS_EMAIL_VISIBILITY_TIMEOUT}
+      - SQS_MAX_MESSAGES=${SQS_EMAIL_MAX_MESSAGES}
+      - SQS_CONSUMER_CONCURRENCY=${SQS_EMAIL_CONSUMER_CONCURRENCY}
+      - EMAIL_SEND_TIMEOUT=${EMAIL_SEND_TIMEOUT}
       - MAX_CONCURRENT_EMAILS=${MAX_CONCURRENT_EMAILS}
-      # AWS SES (via LocalStack in development)
+      # AWS SES and SQS (via LocalStack in development)
       - AWS_REGION=${AWS_REGION}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
@@ -765,8 +721,6 @@ services:
       - network
     depends_on:
       postgres:
-        condition: service_healthy
-      rabbitmq:
         condition: service_healthy
       localstack:
         condition: service_healthy
@@ -876,5 +830,4 @@ networks:
 volumes:
   postgres_data:
   redis_data:
-  rabbitmq_data:
   localstack_data:

@@ -25,7 +25,7 @@ reverse proxy setup for running all portfolio services together.
 - **admin-api** - Admin API service (full CRUD)
 - **files-api** - File upload/download service
 - **messaging-api** - Contact form API
-- **messaging-service** - Email notification worker (RabbitMQ consumer)
+- **messaging-service** - Email notification worker (SQS consumer)
 - **public-web** - Public frontend (Vue.js + Naive UI)
 - **admin-web** - Admin frontend (Vue.js + Naive UI)
 
@@ -34,8 +34,8 @@ reverse proxy setup for running all portfolio services together.
 - **Traefik** - Reverse proxy and load balancer
 - **PostgreSQL 18** - Main database
 - **Redis** - Session and cache store
-- **RabbitMQ** - Message broker for async processing
-- **LocalStack 4.14** - AWS service emulation (SES email and S3 file storage)
+- **LocalStack 4.14** - AWS service emulation (SES email, S3 file storage and
+  SQS queues)
 - **Flyway** - Database migrations
 
 ### Observability Stack (Optional)
@@ -100,16 +100,23 @@ cp .env.example .env
 # Edit .env with your own passwords
 ```
 
+1. Rebuild every service repo's `.env` from its `.env.example` with these
+   credentials:
+
+```bash
+task env:sync
+```
+
 1. Start all services:
 
 ```bash
 task services:up
 ```
 
-Or combine steps 2-3 with:
+Or combine steps 2-4 with:
 
 ```bash
-task init  # Generate secrets and start services
+task init  # Generate secrets, sync them and start services
 ```
 
 1. **Optional**: Start observability stack:
@@ -133,7 +140,6 @@ task monitoring:up
 | - Files API Docs | <http://localhost:82/files/> | - |
 | - Messaging API Docs | <http://localhost:82/messaging/> | - |
 | Traefik Dashboard | <http://localhost:9002> | - |
-| RabbitMQ Management | <http://localhost:15672> | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` |
 | **Grafana** | <http://localhost:3000> | admin / admin |
 | **Prometheus** | <http://localhost:9090> | - |
 
@@ -144,7 +150,8 @@ task monitoring:up
 ```bash
 # Setup and initialization
 task secrets:generate    # Generate secure passwords and secrets
-task init                # Generate secrets and start all services
+task env:sync            # Rebuild each service repo's .env with the shared secrets
+task init                # Generate secrets, sync them and start all services
 
 # Multi-service stack operations
 task services:up         # Start all services with docker compose
@@ -269,9 +276,7 @@ docker compose up -d --build [service]  # Rebuild service
 | ------ | --------- | --------- |
 | 5432 | PostgreSQL | 127.0.0.1 (localhost only) |
 | 6379 | Redis | 127.0.0.1 (localhost only) |
-| 5672 | RabbitMQ AMQP | 127.0.0.1 (localhost only) |
-| 15672 | RabbitMQ Management | 127.0.0.1 (localhost only) |
-| 4566 | LocalStack (SES, S3) | 127.0.0.1 (localhost only) |
+| 4566 | LocalStack (SES, S3, SQS) | 127.0.0.1 (localhost only) |
 | 9002 | Traefik Dashboard | 0.0.0.0 (all interfaces) |
 
 ### Observability Ports
@@ -309,6 +314,16 @@ This will:
 - Create `.env` with all required variables
 - Create `.secrets.txt` as a backup reference
 
+Then rebuild each service repo's `.env`:
+
+```bash
+task env:sync
+```
+
+Each service repo's `.env` is rebuilt from its own `.env.example`, with the
+shared credentials taken from this repo's `.env`, the only place a credential
+is generated or entered.
+
 #### Manual Configuration
 
 1. Copy the example environment file:
@@ -318,7 +333,8 @@ cp .env.example .env
 ```
 
 1. Review and update `.env` with your settings
-   (see [.env.example](.env.example) for all options).
+   (see [.env.example](.env.example) for all options), then run
+   `task env:sync`.
 
 **Important for Production**:
 
@@ -405,7 +421,7 @@ For local development without Docker:
 1. Start only infrastructure services:
 
 ```bash
-docker compose up -d postgres redis rabbitmq localstack flyway
+docker compose up -d postgres redis localstack flyway
 ```
 
 1. Run each application service locally (see individual service READMEs)
@@ -513,8 +529,7 @@ task monitoring:up
 
 - `postgres_data` - Database
 - `redis_data` - Cache
-- `rabbitmq_data` - Message broker
-- `localstack_data` - LocalStack cache; its S3 objects and SES state
+- `localstack_data` - LocalStack cache; its S3 objects, SES and SQS state
   reset on every LocalStack restart
 
 ### Monitoring Volumes

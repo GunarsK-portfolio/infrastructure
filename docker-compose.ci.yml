@@ -38,9 +38,6 @@ services:
   redis:
     container_name: redis-ci
 
-  rabbitmq:
-    container_name: rabbitmq-ci
-
   localstack:
     container_name: localstack-ci
 
