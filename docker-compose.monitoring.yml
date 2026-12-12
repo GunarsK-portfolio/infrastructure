@@ -120,7 +120,7 @@ services:
   # NOTE: Promtail is deprecated and enters EOL on March 2, 2026
   # Consider migrating to Grafana Alloy for new deployments
   promtail:
-    image: grafana/promtail:3.6.11
+    image: grafana/promtail:3.6.11@sha256:a761cb834cfaeee29745440d4884d6748f0a08d8f68928db1d707018c1dcfbe9
     container_name: promtail
     restart: unless-stopped
     command: -config.file=/etc/promtail/promtail.yml
