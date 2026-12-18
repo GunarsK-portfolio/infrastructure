@@ -11,6 +11,9 @@
 #   Loki: http://localhost:3100
 #   OTEL Collector: http://localhost:4317 (gRPC), http://localhost:4318 (HTTP)
 
+# Its own project, so a `down --remove-orphans` on the main stack never removes it
+name: monitoring
+
 networks:
   monitoring:
     name: infrastructure_monitoring
@@ -19,10 +22,14 @@ networks:
     external: true
     name: infrastructure_network
 
+# Named as under the old project, so the stored history carries over
 volumes:
   prometheus_data:
+    name: infrastructure_prometheus_data
   loki_data:
+    name: infrastructure_loki_data
   grafana_data:
+    name: infrastructure_grafana_data
 
 services:
   # OpenTelemetry Collector - Receives telemetry from Claude Code
