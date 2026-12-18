@@ -26,7 +26,7 @@ reverse proxy setup for running all portfolio services together.
 - **files-api** - File upload/download service
 - **messaging-api** - Contact form API
 - **messaging-service** - Email notification worker (SQS consumer)
-- **public-web** - Public frontend (Vue.js + Naive UI)
+- **public-web** - Public frontend (Vue.js + TypeScript)
 - **admin-web** - Admin frontend (Vue.js + Naive UI)
 
 ### Infrastructure Services
