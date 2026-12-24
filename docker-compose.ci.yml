@@ -31,6 +31,10 @@ services:
       - "--entrypoints.admin.http.redirections.entrypoint.to=adminsecure"
       - "--entrypoints.admin.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.admin.http.redirections.entrypoint.permanent=true"
+    # On loopback: a proxy of GitHub's on some runners holds 127.0.0.2:443, and 443 on every address fails then
+    ports: !override
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:8443:8443"
 
   postgres:
     container_name: postgres-ci
